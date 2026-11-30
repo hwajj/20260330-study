@@ -27,6 +27,25 @@
 - **dependencies vs devDependencies**: 런타임 필요 vs 빌드·테스트·lint. 의도·`pnpm install --prod` 범위; **번들 포함은 import 그래프**가 최종 결정(10-1).
 - **peerDependencies**: UI 라이브러리가 React를 dependencies에 넣으면 **앱과 React 두 벌** → hooks·context 깨짐. peer = “앱이 이 버전 제공”.
 - **pnpm**: content-addressable store + symlink node_modules — 디스크·모노레포 효율, **phantom dependency**(declare 안 한 패키지 import)가 npm보다 잘 걸림 → 올바른 declare로 수정.
+- **workspace:* ≠ 모든 의존성**: 내부 패키지만 `workspace:*`. 외부(npm)는 `^12.0.0` 등 버전으로 선언. 직접 import하는 패키지가 각자의 `package.json`에 선언.
+
+### workspace vs 외부 의존 (예: admin · user · toolbar)
+
+```
+apps/admin, apps/user  →  @company/toolbar: "workspace:*"
+packages/toolbar       →  name: "@company/toolbar" (+ 자기가 쓰는 framer-motion: "^12.0.0")
+루트 pnpm-workspace.yaml → packages: ["apps/*", "packages/*"]  ← 디렉터리 등록
+```
+
+| 누가 | 무엇 | 표기 |
+|------|------|------|
+| admin | framer-motion(직접 import) | `^12.0.0` |
+| admin / user | `@company/toolbar` | `workspace:*` |
+| toolbar | framer-motion(직접 사용) | `^12.0.0` |
+| user가 motion을 직접 import 안 하면 | — | 선언 불필요 |
+
+- **이름 연결**: `pnpm-workspace.yaml` = 어느 폴더를 찾을지 / 내부 `package.json`의 `name` = 패키지 정체. 폴더명 `toolbar`와 `@company/toolbar`가 같을 필요 없음.
+- **확인 질문**: admin·toolbar 둘 다 framer-motion을 import하면 → **둘 다** 각자 선언. (간접으로만 쓰면 선언하지 않음 — phantom 방지와 같은 원칙)
 
 ### 흐름
 
@@ -50,6 +69,7 @@
 | dep vs peer (React lib) | 번들 포함 vs 호스트 제공 |
 | npm vs pnpm hoisting | 느슨 vs strict |
 | devDep vs prod 번들 | 의도 분리 vs import가 끌고 옴 |
+| workspace:* vs ^x.y.z | 로컬 workspace 링크 vs 레지스트리 semver 범위 |
 
 ### 실무 연결
 
