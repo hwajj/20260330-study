@@ -1,0 +1,41 @@
+// 1. 짝수 판별
+n % 2 === 0
+
+// 2. 정수 몫
+Math.floor(a / b)
+
+// 3. 소수 판별
+function isPrime(n) {
+  if (n < 2) return false;
+
+  for (let i = 2; i <= Math.sqrt(n); i++) {
+    if (n % i === 0) return false;
+  }
+
+  return true;
+}
+
+// 4. 약수 구하기
+function getDivisors(n) {
+  const result = [];
+
+  for (let i = 1; i <= n; i++) {
+    if (n % i === 0) result.push(i);
+  }
+
+  return result;
+}
+
+// 5. 최대공약수
+function gcd(a, b) {
+  while (b !== 0) {
+    [a, b] = [b, a % b];
+  }
+
+  return a;
+}
+
+// 6. 최소공배수
+function lcm(a, b) {
+  return (a / gcd(a, b)) * b;
+}

@@ -1,0 +1,81 @@
+// 1. 문자열 길이
+str.length
+
+// 2. 마지막 문자
+str[str.length - 1]
+
+// 3. 문자열 자르기 //문자열의 일부를 잘라서 새로운 문자열을 반환한다.
+str.slice(시작, 끝)
+
+// 4. 문자열을 배열로
+str.split("")
+
+// 5. 배열을 문자열로
+arr.join("")
+
+// 6. 포함 여부
+str.includes("a")
+
+// 7. 위치 찾기
+str.indexOf("a")
+
+// 8. 소문자 변환
+str.toLowerCase()
+
+// 9. 대문자 변환
+str.toUpperCase()
+
+// 10. 문자열 순회
+for (const char of str) {
+  console.log(char);
+}
+
+
+프로그래머스 문자열 압축
+
+function solution(s) {
+  let answer = s.length;
+
+  for (let size = 1; size <= Math.floor(s.length / 2); size++) {
+    let compressed = "";
+    let count = 1;
+
+    let prev = s.slice(0, size);
+
+    for (let i = size; i < s.length; i += size) {
+      const current = s.slice(i, i + size);
+
+      if (prev === current) {
+        count++;
+      } else {
+        compressed += (count > 1 ? count : "") + prev;
+        prev = current;
+        count = 1;
+      }
+    }
+
+    compressed += (count > 1 ? count : "") + prev;
+
+    answer = Math.min(answer, compressed.length);
+  }
+
+  return answer;
+}
+
+
+프로그래머스 직사각형
+
+function solution(sizes) {
+  let maxWidth = 0;
+  let maxHeight = 0;
+
+  for (const [w, h] of sizes) {
+    const width = Math.max(w, h);
+    const height = Math.min(w, h);
+
+    maxWidth = Math.max(maxWidth, width);
+    maxHeight = Math.max(maxHeight, height);
+  }
+
+  return maxWidth * maxHeight;
+}

@@ -1,0 +1,276 @@
+
+========================================
+1. JavaScript sort()
+========================================
+
+// 숫자 오름차순
+arr.sort((a, b) => a - b);
+
+// 숫자 내림차순
+arr.sort((a, b) => b - a);
+
+// 문자열 오름차순
+arr.sort((a, b) => a.localeCompare(b));
+
+// 원본 배열을 유지하면서 정렬
+const sorted = [...arr].sort((a, b) => a - b);
+
+
+========================================
+2. 버블 정렬 (Bubble Sort) - 인접한 두 요소를 비교해서 순서가 잘못되어 있으면 서로 교환
+========================================
+
+function bubbleSort(arr) {
+  const result = [...arr];
+
+  for (let i = 0; i < result.length; i++) {
+    for (let j = 0; j < result.length - 1 - i; j++) {
+      if (result[j] > result[j + 1]) {
+        [result[j], result[j + 1]] =
+          [result[j + 1], result[j]];
+      }
+    }
+  }
+
+  return result;
+}
+
+
+========================================
+3. 선택 정렬 (Selection Sort) - 정렬되지 않은 영역에서 최솟값을 찾아 앞으로
+========================================
+
+function selectionSort(arr) {
+  const result = [...arr];
+
+  for (let i = 0; i < result.length; i++) {
+    let minIndex = i;
+
+    for (let j = i + 1; j < result.length; j++) {
+      if (result[j] < result[minIndex]) {
+        minIndex = j;
+      }
+    }
+
+    [result[i], result[minIndex]] =
+      [result[minIndex], result[i]];
+  }
+
+  return result;
+}
+
+
+========================================
+4. 삽입 정렬 (Insertion Sort) - 앞부분을 정렬된 상태로 두고 새 값을 알맞은 위치에 삽입
+ => 거의 정렬된 경우 유리
+========================================
+
+function insertionSort(arr) {
+  const result = [...arr];
+
+  for (let i = 1; i < result.length; i++) {
+    const key = result[i];
+    let j = i - 1;
+
+    while (j >= 0 && result[j] > key) {
+      result[j + 1] = result[j];
+      j--;
+    }
+
+    result[j + 1] = key;
+  }
+
+  return result;
+}
+
+* 퀵, 병합은 Divide and Conque 사용 - 평균 O(n log n)
+- 퀵 정렬: 메모리 효율이 좋고 평균적으로 빠름. 단, 최악 시간: O(n²), 추가공간은 평균 O(log n)
+- 병합 정렬: 메모리를 더 사용하지만 최악에도  시간은 평균 O(n log n) 보장. but 추가공간은 O(n)
+========================================
+5. 퀵 정렬 (Quick Sort) - pivot 기준 분할 정복 (원리·연습용, 코테는 sort 사용)
+=> 일반적인 배열 정렬, 추가 메모리 사용 최소화, 최악의 경우는 n제곱
+========================================
+
+// 
+function quickSort(arr) {
+  if (arr.length <= 1) return arr;
+
+  const pivot = arr[0];
+  const left = arr.slice(1).filter((v) => v < pivot);
+  const right = arr.slice(1).filter((v) => v >= pivot);
+
+  return [...quickSort(left), pivot, ...quickSort(right)];
+}
+
+// 작동 순서: pivot 선택 → 작은 값 / 큰 값 분리 → 양쪽에 재귀 → 합치기
+// 시간: 평균 O(n log n), 최악 O(n²) (pivot이 항상 최소·최대일 때)
+
+
+========================================
+6. 병합 정렬 (Merge Sort) - 반으로 나눈 뒤 정렬된 두 구간을 merge
+=> 최악의 경우에도 O(n log n)보장하는 대신 O(n)의 추가 메모리가 더 필요함
+========================================
+
+function mergeSort(arr) {
+  if (arr.length <= 1) return arr;
+
+  const mid = Math.floor(arr.length / 2);
+  const left = mergeSort(arr.slice(0, mid));
+  const right = mergeSort(arr.slice(mid));
+
+  return merge(left, right);
+}
+
+function merge(left, right) {
+  const result = [];
+
+  while (left.length && right.length) {
+    if (left[0] <= right[0]) {
+      result.push(left.shift());
+    } else {
+      result.push(right.shift());
+    }
+  }
+
+  return [...result, ...left, ...right];
+}
+
+// 작동 순서: 반으로 분할 → 길이 1까지 재귀 → merge로 작은 값부터 합치기
+// 시간: 항상 O(n log n) / 공간: O(n) (추가 배열)
+
+
+========================================
+7. 선형 검색 (Linear Search)
+========================================
+
+function linearSearch(arr, target) {
+  for (let i = 0; i < arr.length; i++) {
+    if (arr[i] === target) {
+      return i;
+    }
+  }
+
+  return -1;
+}
+
+
+========================================
+8. 이진 검색 (Binary Search) - 정렬된 배열 전제
+========================================
+
+function binarySearch(arr, target) {
+  let left = 0;
+  let right = arr.length - 1;
+
+  while (left <= right) {
+    const mid = Math.floor((left + right) / 2);
+
+    if (arr[mid] === target) {
+      return mid;
+    }
+
+    if (arr[mid] < target) {
+      left = mid + 1;
+    } else {
+      right = mid - 1;
+    }
+  }
+
+  return -1;
+}
+
+
+========================================
+9. 프로그래머스 - 가장 큰 수 (42746)
+========================================
+
+function solution(numbers) {
+  const sorted = numbers.sort((a, b) => {
+    const ab = String(a) + String(b);
+    const ba = String(b) + String(a);
+
+    return ba.localeCompare(ab);
+  });
+
+  const result = sorted.join("");
+
+  return result[0] === "0" ? "0" : result;
+}
+
+
+========================================
+10. 프로그래머스 - H-Index (42747)
+========================================
+
+function solution(citations) {
+  citations.sort((a, b) => b - a);
+
+  for (let i = 0; i < citations.length; i++) {
+    if (citations[i] < i + 1) {
+      return i;
+    }
+  }
+
+  return citations.length;
+}
+
+
+========================================
+11. 시간 복잡도 암기
+========================================
+
+선형 검색       O(n)
+이진 검색       O(log n)
+
+버블 정렬       O(n²)
+선택 정렬       O(n²)
+삽입 정렬       평균 O(n²), 최선 O(n)
+
+퀵 정렬         평균 O(n log n), 최악 O(n²)
+병합 정렬       O(n log n), 공간 O(n)
+
+
+========================================
+12. 개념 키워드 암기
+========================================
+
+버블 정렬:
+인접한 두 요소를 비교하고 필요하면 교환한다.
+
+선택 정렬:
+정렬되지 않은 영역에서 최솟값을 찾아 현재 위치와 교환한다.
+
+삽입 정렬:
+현재 값을 정렬된 영역의 알맞은 위치에 삽입한다.
+
+퀵 정렬:
+pivot보다 작은 값·큰 값으로 나눈 뒤 양쪽을 재귀한다.
+
+병합 정렬:
+끝까지 나누고, 정렬된 두 구간의 앞값을 비교해 작은 것부터 합친다(merge).
+
+선형 검색:
+처음부터 끝까지 하나씩 확인한다.
+
+이진 검색:
+정렬된 배열에서 중간값을 기준으로 탐색 범위를 절반씩 줄인다.
+
+
+========================================
+암기 체크리스트
+========================================
+
+[ ] sort() 숫자 오름차순 / 내림차순
+[ ] sort() 원본 배열 보존
+[ ] 버블 정렬 직접 작성
+[ ] 선택 정렬 직접 작성
+[ ] 삽입 정렬 직접 작성
+[ ] 퀵 정렬: partition 흐름 말로 추적
+[ ] 병합 정렬: merge 단계 말로 추적
+[ ] 선형 검색 직접 작성
+[ ] 이진 검색 직접 작성
+[ ] 가장 큰 수 비교 함수 작성
+[ ] H-Index 풀이 흐름 재현
+[ ] 정렬·검색 시간 복잡도 암기 (퀵 최악·병합 공간 포함)
+
+※ 퀵·병합은 코테에서 직접 구현까지는 필수 아님. 위 코드는 원리 확인·Day 10 분할 정복 연결용.

@@ -13,6 +13,17 @@
 - [x] `NODE_ENV` — development / production 분기
 - [x] **통과선** — nvm / env 노출 / OpenSSL 30초
 
+### 실무 보강 (lockfile)
+
+- [ ] `package-lock.json`을 커밋해야 하는 이유 — 서비스 앱 vs npm 라이브러리 차이
+- [ ] `npm install` vs `npm ci` — 로컬과 CI 배포에서 각각 언제 쓰나
+- [ ] `package-lock.json` 머지 충돌이 났을 때 해결 방법
+- [ ] lock 파일을 지우고 다시 설치하면 생기는 문제
+- [ ] Node·npm 버전이 다르면 lock 파일이 크게 바뀌는 이유 (`lockfileVersion`)
+- [ ] 한 프로젝트에 `package-lock.json`과 `yarn.lock`이 둘 다 있을 때의 문제
+- [ ] `.gitignore`에 추가했는데 Git이 계속 추적하는 이유 (`git rm --cached`)
+- [ ] **통과선** — "lock 파일 커밋해야 하나요?"에 이유 + 팀 규칙(매니저 통일, CI는 `npm ci`)까지 답하기
+
 ## 정리
 
 ### 한 줄

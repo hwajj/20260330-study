@@ -1,0 +1,32 @@
+// 1. 배열 마지막에 추가
+arr.push(value);
+
+// 2. 배열 마지막 제거
+arr.pop();
+
+// 3. 배열 앞에 추가
+arr.unshift(value);
+
+// 4. 배열 앞 제거
+arr.shift();
+
+// 5. 배열 일부 추출
+arr.slice(start, end);
+
+// 6. 배열 요소 변환
+arr.map((x) => x * 2);
+
+// 7. 조건에 맞는 요소 선택
+arr.filter((x) => x > 10);
+
+// 8. 배열 합계
+arr.reduce((acc, cur) => acc + cur, 0);
+
+// 9. 숫자 오름차순
+arr.sort((a, b) => a - b);  //a=1,b=2 여야 음수니까 그대로
+
+// 10. 숫자 내림차순
+arr.sort((a, b) => b - a); // a=2, b=1 여야 음수니까 그대로
+
+// 11. 배열 복사
+const copy = [...arr];
