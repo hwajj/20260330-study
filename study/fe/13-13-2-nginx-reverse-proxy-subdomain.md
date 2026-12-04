@@ -17,55 +17,56 @@
 
 ### 한 줄
 
-**Nginx**는 클라이언트 앞 **리버스 프록시**로 `server_name`·`location`으로 **서브도메인·경로**를 나누고, SPA는 **`try_files … /index.html`** 로 deep link 새로고침 404를 막으며, **502**는 대개 **뒤 앱이 안 떠 있음** 신호다.
+**Nginx**는 앞에서 요청을 받아, 도메인과 경로를 보고 **화면 파일을 주거나 백엔드로 넘기는** 서버다.
 
 ### 핵심
 
-- **리버스 프록시**: 클라는 Nginx만 본다. `/api` → Node:3000, `/` → static or dev server. **TLS termination**도 Nginx에서 자주.
-- **server_name**: `app.example.com` vs `api.example.com` — **가상 호스트** 미설정 시 default server로 빠져 “엉뚱한 사이트”.
-- **location /api**: `proxy_pass http://127.0.0.1:3000;` + headers `Host`, `X-Forwarded-For`, `X-Forwarded-Proto` — 앱이 HTTPS·client IP 인식.
-- **SPA fallback**: filesystem에 `/dashboard` 파일 없음 → **404**. `try_files $uri $uri/ /index.html;` — React Router가 클라에서 처리.
-- **same-origin**: FE `fetch('/api/...')` — 브라우저 CORS preflight 줄음(로컬 Vite proxy와 같은 패턴).
-- **502 Bad Gateway**: Nginx는 살아 있으나 **upstream connect fail** — process down, wrong port, firewall.
+- **리버스 프록시**: 브라우저 대신 뒤의 서버에 요청을 전달한다.
+- **upstream**: Nginx 뒤에서 실제로 일하는 서버.
+- **server_name**: 어떤 도메인의 요청인지 구분한다.
+- **location**: 어떤 경로인지 구분한다.
+- **proxy_pass**: 요청을 넘길 백엔드 주소.
+- **try_files**: 파일이 없으면 `index.html`을 준다.
 
 ### 흐름
 
+```nginx
+# HTTPS 인증서 설정은 생략
+server {
+    server_name app.example.com;
+    root /var/www/dist;
+
+    location /api/ {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+        proxy_set_header X-Forwarded-Proto $scheme;
+    }
+
+    location / {
+        try_files $uri $uri/ /index.html;
+    }
+}
 ```
-Browser → Nginx:443
-  server_name app.example.com
-    location /api → proxy_pass backend:3000
-    location /   → root /var/www/dist; try_files $uri /index.html
 
-[새로고침 /orders/123]
-  없는 path → index.html → JS router → OK
-```
+### 자주 생기는 문제
 
-### 차이·함정
+- **새로고침 404**: `try_files` 확인.
+- **502**: 백엔드가 켜져 있는지, 주소·포트가 맞는지, 로그 확인.
+- **엉뚱한 사이트가 뜸**: `server_name` 확인.
+- **API 경로가 이상함**: `proxy_pass` 끝의 `/` 확인. 있고 없고에 따라 전달 경로가 달라질 수 있다.
+- **CORS**: 화면과 API를 같은 출처(`/api/`)로 호출하면 CORS가 적용되지 않는다.
+- **WebSocket 연결 실패**: `Upgrade`, `Connection` 헤더와 HTTP/1.1 프록시 설정 확인.
 
-| 대비 | 한 줄 |
-|------|--------|
-| reverse vs forward proxy | 서버 앞 vs 클라 앞 (회사 프록시) |
-| 404 vs 502 | static miss vs upstream dead |
-| proxy_pass trailing slash | URI rewrite 함정 |
-| dev Vite proxy vs prod Nginx | 같은 아키텍처 다른 도구 |
-| WebSocket upgrade | proxy_set_header Upgrade |
+### 실무
 
-### 실무 연결
+로컬에서는 Vite proxy, 배포에서는 Nginx가 비슷한 전달 역할을 한다. 로컬에서 되던 API가 배포 후 안 되면 두 설정의 경로를 비교한다.
 
-- 로컬 **ECONNREFUSED** 노트 — upstream 미기동과 동일 진단.
-- CORS 로컬 dev — 배포는 `/api` reverse proxy로 **회피**.
-- 08-1 SPA routing — 배포층 fallback과 한 세트.
+### 역사
+
+Nginx는 2004년에 공개됐고, **많은 동시 접속을 적은 자원으로 처리**하려는 목적에서 만들어졌다.
 
 ### 면접 한 방
 
-- **Q:** SPA 배포 후 새로고침 404, Nginx로 어떻게?
-- **답:** 서버는 실제 파일 path만 안다. 모든 경로를 index.html로 fallback(try_files)해 SPA entry를 주고 클라 라우터가 처리하게 한다. API는 location /api로 백엔드 proxy.
-
-### 통과선 스크립트
-
-1. reverse proxy = 단일 진입, 뒤로 분기.
-2. server_name = subdomain vhost.
-3. /api proxy, / static + try_files.
-4. same-origin /api CORS.
-5. 502 → upstream process/port.
-6. WebSocket이면 Upgrade headers.
+- **Q:** SPA에서 새로고침하면 왜 404가 나나요?
+- **답:** 서버가 해당 경로의 파일을 찾기 때문입니다. `try_files`로 `index.html`을 주면 프론트 라우터가 화면을 처리합니다.

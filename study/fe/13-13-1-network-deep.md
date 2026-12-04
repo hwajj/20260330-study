@@ -17,56 +17,47 @@
 
 ### 한 줄
 
-**TCP**로 신뢰 연결, **TLS**로 암호화·인증, **HTTP/2**가 한 연결 **multiplex**로 HOL을 완화하고, **DNS** 왕복이 첫 로드에 더해지며 **preconnect** 등으로 TTFB(Web Vitals)를 줄인다.
+처음 접속할 때는 **주소 찾기(DNS) → 연결(TCP) → 보안(TLS) → 요청(HTTP)** 순서로 진행되며, 이 대기 시간을 줄이는 것이 핵심이다.
 
 ### 핵심
 
-- **TCP vs UDP**: TCP — handshake·재전송·순서. UDP — 낮은 지연, 손실 허용(QUIC/HTTP3·실시간).
-- **TLS**: 인증서로 서버 신원, 대칭키로 본문 암호화. **추가 RTT** — TLS 1.3·session resumption·0-RTT(주의)로 완화.
-- **HTTP/1.1**: connection당 요청 serial(keep-alive로 reuse). 큰 JS many files → **head-of-line blocking**.
-- **HTTP/2**: 한 TCP에 **stream multiplex**, **HPACK** header compress. Server push는 실무에서 덜 씀.
-- **HTTP/3**: **QUIC over UDP** — connection migration, loss 시 stream별 영향↓.
-- **DNS**: name → IP. **Recursive lookup chain** — TTFB 전 hidden cost. **dns-prefetch / preconnect** (`<link rel="preconnect" href="https://api...">`).
-- **LB**: L4(IP/port) vs L7(URL·header) — sticky session·TLS termination at LB.
+- **TCP**: 빠진 데이터를 다시 보내고 순서를 맞춘다. 웹, API에 사용.
+- **UDP**: 보장 없이 바로 보낸다. 화상통화, 게임, HTTP/3의 바탕.
+- **TLS**: 진짜 서버인지 확인하고 내용을 암호화한다. 연결 시간이 추가된다.
+- **HTTP/1.1**: 한 연결에서 응답을 차례대로 받는다.
+- **HTTP/2**: 한 연결에서 여러 파일을 동시에 받고, 헤더를 압축한다.
+- **HTTP/3**: UDP 기반 QUIC 사용. 데이터가 유실돼도 해당 요청 흐름만 기다린다.
+- **DNS**: 도메인을 IP로 바꾼다. A는 IP를, CNAME은 다른 도메인을 가리킨다.
+- **로드밸런서**: 요청을 여러 서버에 나눈다. L4는 IP·포트, L7은 URL·헤더까지 본다.
 
 ### 흐름
 
 ```
-첫 방문 https://app.example.com
-  DNS lookup → TCP SYN-SYN/ACK → TLS ClientHello... → HTTP GET
-  → (HTTP/2) many assets on one connection parallel streams
-
-[최적화]
-  HTML head: preconnect API origin, CDN
-  HTTP/2 + bundle split balance (Day30)
+DNS(주소 찾기) → TCP(연결) → TLS(보안) → HTTP(요청·응답)
+※ HTTP/3는 TCP + TLS 대신 QUIC(TLS 1.3 포함)
 ```
 
-### 차이·함정
+### 헷갈리는 것
 
-| 대비 | 한 줄 |
-|------|--------|
-| TCP vs TLS vs HTTP | transport vs crypto vs app |
-| H2 vs H3 | TCP HOL vs QUIC streams |
-| CNAME vs A | alias vs IP |
-| keep-alive vs HTTP/2 | reuse vs multiplex |
-| REST vs WebSocket | request/response vs persistent |
+- **HOL**: 맨 앞이 막혀 뒤까지 기다리는 현상. HTTP/2에도 TCP 수준의 HOL은 남는다.
+- **dns-prefetch**: 주소만 미리 찾는다.
+- **preconnect**: 연결과 보안 준비까지 미리 한다.
+- **keep-alive**: 연결 재사용. **multiplex**: 한 연결에서 동시 처리.
+- **WebSocket**: 연결을 유지하며 양쪽에서 데이터를 보낸다.
 
-### 실무 연결
+### 실무
 
-- **Core Web Vitals TTFB**: DNS+TLS+server — CDN edge(13-3)가 TLS termination 가까이.
-- API **다른 subdomain** — preconnect + CORS preflight(OPTIONS) 추가 RTT.
-- WebSocket(08-3): HTTP upgrade, LB **sticky**·timeout 설정 필요.
+- 첫 로드가 느리면: Network → Timing에서 어느 단계가 긴지 확인.
+- 곧 호출할 외부 서버: `preconnect`를 한두 곳에만 사용.
+- API 출처가 다르면: CORS preflight(`OPTIONS`) 왕복이 생길 수 있다.
+- HTTP/2에서: 도메인 쪼개기나 무조건 파일 합치기는 피한다.
+- WebSocket이 자주 끊기면: 로드밸런서의 timeout 확인.
+
+### 흐름으로 보는 역사
+
+HTTP/1.1(순서대로) → HTTP/2(동시에) → HTTP/3(유실 영향 줄이기)
 
 ### 면접 한 방
 
-- **Q:** HTTP/2가 1.1보다 나은 이유, HTTPS handshake 부담은?
-- **답:** 한 연결에서 여러 요청을 multiplex해 HOL을 줄이고 헤더를 압축한다. HTTPS는 TLS handshake RTT가 붙어 TTFB가 늘 수 있어 TLS 1.3, session reuse, preconnect, CDN으로 완화한다.
-
-### 통과선 스크립트
-
-1. TCP 3-way 한 줄.
-2. TLS = cert + encrypt, cost RTT.
-3. H2 multiplex vs H1 serial.
-4. H3 QUIC 감각.
-5. DNS delay → prefetch/preconnect.
-6. L7 LB = URL routing.
+- **Q:** HTTP/2가 1.1보다 나은 이유와 HTTPS의 부담은?
+- **답:** HTTP/2는 한 연결에서 여러 요청을 동시에 처리하고 헤더를 압축합니다. HTTPS는 처음 연결할 때 시간이 더 들지만 TLS 1.3, 세션 재사용, CDN으로 줄일 수 있습니다.
