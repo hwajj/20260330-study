@@ -17,54 +17,53 @@
 
 ### 한 줄
 
-**Docker**는 OS·런타임·deps를 **이미지**로 고정해 “내 PC만 됨”을 없애고, **멀티 스테이지**로 빌드 도구를 제외한 slim image를 만들며, **CI/CD**가 lint/test/build/deploy를 자동화한다.
+**Docker**로 실행 환경을 똑같이 맞추고, **CI/CD**로 검사와 배포를 자동화한다.
 
 ### 핵심
 
-- **이미지 vs 컨테이너**: recipe vs running instance. **Layer cache** — Dockerfile 순서(dependencies before source)가 build speed.
-- **환경 드리프트**: Node 18 vs 20, OpenSSL/webpack(13-5) — `.nvmrc` + **image node:20-alpine** 로 통일.
-- **멀티 스테이지**: `AS builder` npm run build → `FROM nginx` COPY dist only — devDependencies·소스 미포함 → **작고 안전**.
-- **CI/CD**: PR → lint/test → main merge → build image → push registry → deploy staging → approval → prod. **Fail fast**, green만 deploy.
-- **시크릿**: GitHub Secrets → runtime env, **never in image layer**. FE `VITE_*`는 **build-time embed** — staging/prod job 분리.
-- **롤백**: 이전 image tag redeploy — DB migration은 별도 정책.
+- **이미지**: 실행에 필요한 것을 담은 틀. **컨테이너**: 그 틀을 실행한 것.
+- **환경 드리프트**: PC와 서버의 환경이 달라지는 문제.
+- **레이어 캐시**: 안 바뀐 단계는 재사용한다.
+- **멀티 스테이지**: 빌드용과 실행용을 나눠, 최종 이미지에는 결과물만 담는다.
+- **CI**: 코드를 자동으로 검사·테스트·빌드한다.
+- **CD**: 통과한 결과물을 배포한다.
+- **롤백**: 문제가 생기면 이전 버전으로 되돌린다.
+
+### Dockerfile 예시 (Vite)
+
+```dockerfile
+# 1단계: 빌드
+FROM node:24-alpine AS builder
+WORKDIR /app
+COPY package*.json ./
+RUN npm ci
+COPY . .
+ARG VITE_API_URL
+ENV VITE_API_URL=$VITE_API_URL
+RUN npm run build
+
+# 2단계: 실행
+FROM nginx:alpine
+COPY --from=builder /app/dist /usr/share/nginx/html
+```
+
+※ SPA 새로고침을 지원하려면 Nginx `try_files` 설정을 추가해야 한다.
 
 ### 흐름
 
 ```
-git push
-  → CI: eslint, vitest, tsc
-  → docker build (multi-stage) → tag sha
-  → push ECR/GHCR
-  → CD: pull on server / k8s rollout
-  → health check → traffic
+코드 push → 검사·테스트 → 이미지 빌드 → 저장소에 업로드 → 배포 → 상태 확인
 ```
 
-### 차이·함정
+### 자주 생기는 문제
 
-| 대비 | 한 줄 |
-|------|--------|
-| image vs volume | immutable vs persistent data |
-| build-time vs runtime env | Vite embed vs server API_URL |
-| Docker vs VM | lighter, shared kernel |
-| CI vs CD | verify vs ship |
-| cache bust COPY . | order matters |
-
-### 실무 연결
-
-- **배포만 실패** — Node in Docker ≠ local nvm (13-5 case).
-- Next.js: standalone output in Docker — server vs static export choice.
-- preview deploy per PR — same pipeline, different env secrets.
+- **내 PC는 되는데 배포 실패**: Node 버전 확인.
+- **환경변수가 안 바뀜**: `VITE_*`는 빌드할 때 결정되므로 다시 빌드.
+- **비밀값 노출**: `VITE_*`는 브라우저에서 보이므로 비밀값을 넣지 않는다.
+- **빌드가 느림**: `package*.json` 복사와 설치를 소스 복사보다 먼저.
+- **불필요한 파일 포함**: `.dockerignore`에 `node_modules`, `.env*` 등을 추가.
 
 ### 면접 한 방
 
-- **Q:** Docker가 drift를 어떻게 없애고, 멀티 스테이지 이점은?
-- **답:** 런타임과 의존성을 이미지에 박아 어디서나 같게 실행한다. 멀티 스테이지는 빌드 단계만 도구를 쓰고 최종 이미지엔 dist만 넣어 가볍고 attack surface를 줄인다.
-
-### 통과선 스크립트
-
-1. image = frozen env.
-2. layer cache = Dockerfile order.
-3. multi-stage = builder + runtime.
-4. CI lint test build; CD deploy.
-5. secrets at CI inject, not in git.
-6. FE env build-time vs runtime 구분.
+- **Q:** Docker와 멀티 스테이지를 왜 쓰나요?
+- **답:** Docker는 실행 환경 차이를 줄입니다. 멀티 스테이지는 빌드 도구를 빼서 최종 이미지를 가볍고 안전하게 만듭니다.
